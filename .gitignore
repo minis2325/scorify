@@ -16,7 +16,7 @@ env/
 
 # Uploaded answer scripts
 local_s3_storage/*
-!local_s3_storage/.gitkeep
+evaluation_history.sqlite3
 
 # OS files
 .DS_Store

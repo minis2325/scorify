@@ -3,179 +3,280 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scorify</title>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <meta name="description" content="Scorify — Text-Based Answer Evaluation System">
+    <title>Scorify | Text-Based Answer Evaluation System</title>
     <link rel="stylesheet" href="/frontend/styles.css">
 </head>
 <body>
-    <div class="bg-orb orb-one"></div>
-    <div class="bg-orb orb-two"></div>
-    <div class="bg-orb orb-three"></div>
-    <main class="page">
-        <header class="hero">
-            <div>
-                <p class="overline">Scorify – Text-Based Answer Evaluation System</p>
-                <h1>Pay-as-you-go grading for digital scripts.</h1>
-                <p class="subtitle">Upload answers, get instant marks, and a compute invoice that scales with complexity.</p>
-            </div>
-            <div class="hero-card">
-                <div>
-                    <h3>Pricing Logic</h3>
-                    <ul>
-                        <li>Text: Base Rs 5 + Rs 1 per word</li>
-                        <li>File: Base Rs 10 + Rs 5 per 500 words</li>
-                        <li>+ Rs 15 if file &gt; 1 MB</li>
-                    </ul>
-                </div>
-                <div class="badge">PAYG</div>
-            </div>
+    <div class="app-shell">
+        <header class="app-header">
+            <a class="brand" href="/" aria-label="Scorify home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 40 40" focusable="false">
+                        <path d="M9 7.5h15a4 4 0 0 1 4 4v21H13a4 4 0 0 0-4 4z"></path>
+                        <path d="M9 8v24.5a4 4 0 0 1 4-4h15"></path>
+                        <path d="M14 14h9M14 19h8"></path>
+                        <path d="m16 25 3.2 3.2L27 20"></path>
+                    </svg>
+                </span>
+                <span class="brand-copy">
+                    <strong>Scorify</strong>
+                    <span>Text-Based Answer Evaluation System</span>
+                </span>
+            </a>
+            <nav class="app-nav" aria-label="Main navigation">
+                <button type="button" class="nav-link" data-view="home">Home</button>
+                <button type="button" class="nav-link" data-view="single">Single Evaluation</button>
+                <button type="button" class="nav-link" data-view="batch">Batch Evaluation</button>
+                <button type="button" class="nav-link" data-view="history">History</button>
+            </nav>
         </header>
 
-        <section id="welcomePanel" class="panel welcome">
-            <div class="panel-header">
-                <h2>Welcome</h2>
-                <p class="helper">Choose how you want to evaluate.</p>
-            </div>
-            <div class="welcome-grid">
-                <button class="welcome-card" data-target="single">
-                    <h3>Single Evaluation</h3>
-                    <p>Evaluate one student response with an instant invoice.</p>
-                </button>
-                <button class="welcome-card" data-target="batch">
-                    <h3>Batch Evaluation</h3>
-                    <p>Process multiple scripts together and view the cost spike.</p>
-                </button>
-            </div>
-        </section>
-
-        <section id="singlePanel" class="panel hidden">
-            <div class="panel-header">
-                <h2>Single Evaluation</h2>
-                <div class="toggle">
-                    <label>
-                        <input type="radio" name="inputMode" value="text" checked>
-                        <span>Text</span>
-                    </label>
-                    <label>
-                        <input type="radio" name="inputMode" value="file">
-                        <span>File</span>
-                    </label>
-                </div>
-                <button type="button" class="ghost-btn mode-reset">Change mode</button>
-            </div>
-
-            <div id="textSection" class="grid-two">
-                <div class="field">
-                    <label for="modelText">Model Answer</label>
-                    <textarea id="modelText" placeholder="Paste the model answer"></textarea>
-                </div>
-                <div class="field">
-                    <label for="studentText">Student Answer</label>
-                    <textarea id="studentText" placeholder="Paste the student answer"></textarea>
-                </div>
-            </div>
-
-            <div id="fileSection" class="grid-two hidden">
-                <div class="field">
-                    <label for="modelFile">Model Answer File (TXT or PDF)</label>
-                    <div id="modelDrop" class="drop-zone">
-                        <input type="file" id="modelFile" accept=".txt,.pdf">
-                        <p>Drag a file here or click to browse.</p>
-                        <span id="modelFileName">No file selected</span>
+        <main class="app-main">
+            <section id="homePanel" class="home-page" aria-labelledby="homeTitle">
+                <div class="home-hero">
+                    <div class="home-copy">
+                        <p class="hero-kicker"><span aria-hidden="true"></span> EVALUATION OVERVIEW</p>
+                        <h1 id="homeTitle">A structured review of descriptive answers.</h1>
+                        <p class="hero-description">Scorify applies predefined rules to compare a student response with a model answer using keyword matching and text-similarity measures.</p>
+                        <p class="hero-caveat">Scores describe text overlap, not factual correctness. Educator review remains necessary.</p>
+                        <div class="home-actions">
+                            <button type="button" class="button-hero" data-go-view="single">
+                                Evaluate one response <span class="button-arrow" aria-hidden="true">→</span>
+                            </button>
+                            <button type="button" class="button-hero-secondary" data-go-view="batch">
+                                Evaluate multiple responses <span class="button-arrow" aria-hidden="true">→</span>
+                            </button>
+                        </div>
                     </div>
-                    <button type="button" id="modelFileClear" class="ghost-btn">Remove file</button>
-                </div>
-                <div class="field">
-                    <label for="studentFile">Student File (TXT or PDF)</label>
-                    <div id="singleDrop" class="drop-zone">
-                        <input type="file" id="studentFile" accept=".txt,.pdf">
-                        <p>Drag a file here or click to browse.</p>
-                        <span id="singleFileName">No file selected</span>
+
+                    <div class="home-art" aria-hidden="true">
+                        <div class="art-orbit orbit-one"></div>
+                        <div class="art-orbit orbit-two"></div>
+                        <div class="art-sun"></div>
+                        <div class="answer-sheet sheet-back">
+                            <span class="sheet-label">MODEL ANSWER</span>
+                            <span class="sheet-rule rule-long"></span>
+                            <span class="sheet-rule rule-medium"></span>
+                            <span class="sheet-rule rule-short"></span>
+                            <span class="sheet-rule rule-long"></span>
+                            <span class="sheet-rule rule-medium"></span>
+                        </div>
+                        <div class="answer-sheet sheet-front">
+                            <div class="sheet-heading">
+                                <span class="sheet-label">STUDENT RESPONSE</span>
+                                <span class="sheet-mark"></span>
+                            </div>
+                            <span class="sheet-rule rule-medium"></span>
+                            <span class="sheet-rule rule-long"></span>
+                            <span class="sheet-highlight highlight-sage"></span>
+                            <span class="sheet-rule rule-short"></span>
+                            <span class="sheet-highlight highlight-clay"></span>
+                            <span class="sheet-rule rule-medium"></span>
+                        </div>
                     </div>
-                    <button type="button" id="studentFileClear" class="ghost-btn">Remove file</button>
                 </div>
-            </div>
 
-            <div class="actions">
-                <button id="evalBtn">Evaluate</button>
-                <span id="singleStatus" class="status"></span>
-            </div>
-
-            <div id="invoice" class="invoice hidden"></div>
-            <div class="download-row hidden" id="invoiceDownloads">
-                <button id="downloadPdf" type="button">Download PDF</button>
-                <button id="downloadJson" type="button" class="ghost-btn">Download JSON</button>
-            </div>
-            <div id="contentPreview" class="content-preview hidden"></div>
-        </section>
-
-        <section id="batchPanel" class="panel hidden">
-            <div class="panel-header">
-                <h2>Batch Processing</h2>
-                <p class="helper">Upload multiple student scripts and see the cost spike.</p>
-                <button type="button" class="ghost-btn mode-reset">Change mode</button>
-            </div>
-
-            <div class="grid-two">
-                <div class="field">
-                    <label for="batchModelText">Model Answer (Text)</label>
-                    <textarea id="batchModelText" placeholder="Paste a shared model answer"></textarea>
-                    <div class="mini-divider">or</div>
-                    <div id="batchModelDrop" class="drop-zone">
-                        <input type="file" id="batchModelFile" accept=".txt,.pdf" aria-label="Batch model answer file">
-                        <p>Drag a file here or click to browse.</p>
-                        <span id="batchModelFileName">No file selected</span>
+                <section class="workflow-section" aria-labelledby="workflowTitle">
+                    <div class="section-heading">
+                        <p class="section-kicker">THE EVALUATION PROCESS</p>
+                        <h2 id="workflowTitle">A consistent process for reviewing written responses.</h2>
                     </div>
-                    <button type="button" id="batchModelFileClear" class="ghost-btn">Remove file</button>
-                </div>
-                <div class="field">
-                    <label>Student Files</label>
-                    <div id="batchDrop" class="drop-zone">
-                        <input type="file" id="batchFiles" accept=".txt,.pdf" multiple aria-label="Batch student files">
-                        <p>Drop multiple files here or click to upload.</p>
-                        <span id="batchFileName">No files selected</span>
+                    <div class="workflow-steps">
+                        <article class="workflow-step">
+                            <span class="step-number">01</span>
+                            <div>
+                                <h3>Set a reference</h3>
+                                <p>Enter the reference answer or upload a supported TXT or PDF file.</p>
+                            </div>
+                        </article>
+                        <article class="workflow-step">
+                            <span class="step-number">02</span>
+                            <div>
+                                <h3>Compare responses</h3>
+                                <p>Evaluate one response or a batch against the same reference.</p>
+                            </div>
+                        </article>
+                        <article class="workflow-step">
+                            <span class="step-number">03</span>
+                            <div>
+                                <h3>Review the detail</h3>
+                                <p>Review score components, keyword overlap and rule-based feedback.</p>
+                            </div>
+                        </article>
                     </div>
-                    <button type="button" id="batchFilesClear" class="ghost-btn">Remove files</button>
+                </section>
+
+            </section>
+
+            <div class="page-intro hidden">
+                <h1 id="pageTitle">Single Evaluation</h1>
+                <p id="pageDescription">Compare a student response with a model answer using text or supported files.</p>
+            </div>
+
+            <section id="singlePanel" class="workspace-panel hidden" aria-labelledby="singleTitle">
+                <header class="workspace-heading">
+                    <div>
+                        <h2 id="singleTitle">Evaluate one answer</h2>
+                        <p>Enter both responses or choose a supported text or PDF file.</p>
+                    </div>
+                    <fieldset class="input-mode">
+                        <legend>Input method</legend>
+                        <label>
+                            <input type="radio" name="inputMode" value="text" checked>
+                            <span>Enter text</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="inputMode" value="file">
+                            <span>Upload files</span>
+                        </label>
+                    </fieldset>
+                </header>
+
+                <div id="textSection" class="answer-grid">
+                    <div class="field">
+                        <label for="modelText">Model Answer</label>
+                        <p class="field-help">Reference response used for comparison. Maximum 10,000 characters.</p>
+                        <textarea id="modelText" maxlength="10000" placeholder="Enter the model answer" autocomplete="off"></textarea>
+                    </div>
+                    <div class="field">
+                        <label for="studentText">Student Answer</label>
+                        <p class="field-help">Response to evaluate. Maximum 10,000 characters.</p>
+                        <textarea id="studentText" maxlength="10000" placeholder="Enter the student answer" autocomplete="off"></textarea>
+                    </div>
                 </div>
-            </div>
 
-            <div class="actions">
-                <button id="batchBtn">Run Batch</button>
-                <span id="batchStatus" class="status"></span>
-            </div>
-
-            <div id="batchProgress" class="progress hidden">
-                <div id="batchProgressBar" class="progress-bar"></div>
-            </div>
-
-            <div id="batchSummary" class="batch-summary hidden"></div>
-            <div class="download-row hidden" id="batchDownloads">
-                <button id="downloadCsv" type="button">Download CSV</button>
-            </div>
-            <div id="batchModelPreview" class="content-preview hidden"></div>
-            <div id="batchList" class="batch-list"></div>
-        </section>
-
-        <section id="historyPanel" class="panel hidden">
-            <div class="panel-header">
-                <h2>Recent Evaluations</h2>
-                <p class="helper">Track recent scores and spending.</p>
-            </div>
-            <div class="history-total" id="historyTotal">Total Spend: Rs 0</div>
-            <div id="historyList" class="history-list"></div>
-        </section>
-
-        <section id="storagePanel" class="panel hidden">
-            <div class="panel-header">
-                <h2>Local Storage</h2>
-                <div class="actions">
-                    <button id="refreshStorage" type="button" class="ghost-btn">Refresh</button>
+                <div id="fileSection" class="answer-grid hidden">
+                    <div class="field">
+                        <label for="modelFile">Model Answer File</label>
+                        <p class="field-help">Supported formats: TXT and PDF. Maximum 10 MiB per file.</p>
+                        <div id="modelDrop" class="drop-zone">
+                            <input type="file" id="modelFile" accept=".txt,.pdf,text/plain,application/pdf" aria-label="Choose model answer file">
+                            <span class="upload-mark" aria-hidden="true">↑</span>
+                            <strong>Choose or drop the model answer file</strong>
+                            <span id="modelFileName" class="file-list">No file selected</span>
+                        </div>
+                        <button type="button" id="modelFileClear" class="button-secondary clear-button">Remove file</button>
+                    </div>
+                    <div class="field">
+                        <label for="studentFile">Student Answer File</label>
+                        <p class="field-help">The file must contain extractable text; scanned PDFs are not supported.</p>
+                        <div id="singleDrop" class="drop-zone">
+                            <input type="file" id="studentFile" accept=".txt,.pdf,text/plain,application/pdf" aria-label="Choose student answer file">
+                            <span class="upload-mark" aria-hidden="true">↑</span>
+                            <strong>Choose or drop the student answer file</strong>
+                            <span id="singleFileName" class="file-list">No file selected</span>
+                        </div>
+                        <button type="button" id="studentFileClear" class="button-secondary clear-button">Remove file</button>
+                    </div>
                 </div>
-            </div>
-            <div id="storageList" class="storage-list"></div>
-            <div id="storagePreview" class="content-preview hidden"></div>
-        </section>
-    </main>
+
+                <div class="form-actions">
+                    <button id="evalBtn" type="button" class="button-primary">Evaluate Answer</button>
+                    <span id="singleStatus" class="status" role="status" aria-live="polite"></span>
+                </div>
+
+                <section id="invoice" class="results-panel hidden" aria-labelledby="resultsTitle" aria-live="polite"></section>
+                <div class="result-actions hidden" id="invoiceDownloads">
+                    <button id="downloadPdf" type="button" class="button-secondary">Download Illustrative Invoice PDF</button>
+                    <button id="downloadJson" type="button" class="button-secondary">Download Results JSON</button>
+                    <button id="newEvaluation" type="button" class="button-link">Evaluate Another Answer</button>
+                </div>
+                <div id="contentPreview" class="content-preview hidden"></div>
+            </section>
+
+            <section id="batchPanel" class="workspace-panel hidden" aria-labelledby="batchTitle">
+                <header class="workspace-heading">
+                    <div>
+                        <h2 id="batchTitle">Evaluate a batch</h2>
+                        <p>Add one reference answer and choose the submissions to compare.</p>
+                    </div>
+                </header>
+
+                <div class="answer-grid batch-input-grid">
+                    <section class="batch-input-section" aria-labelledby="batchReferenceHeading">
+                        <h3 id="batchReferenceHeading">Reference Answer</h3>
+                        <p class="batch-section-help">Enter up to 10,000 characters or upload a TXT/PDF file up to 10 MiB.</p>
+                        <div class="field">
+                            <label for="batchModelText">Answer text</label>
+                            <textarea id="batchModelText" maxlength="10000" placeholder="Enter the reference answer"></textarea>
+                            <div class="upload-divider"><span>or upload a reference file</span></div>
+                            <div id="batchModelDrop" class="drop-zone compact-drop">
+                                <input type="file" id="batchModelFile" accept=".txt,.pdf,text/plain,application/pdf" aria-label="Choose reference answer file">
+                                <span class="upload-mark" aria-hidden="true">↑</span>
+                                <strong>Choose or drop a TXT/PDF file</strong>
+                                <span id="batchModelFileName" class="file-list" role="status" aria-live="polite">No file selected</span>
+                            </div>
+                            <button type="button" id="batchModelFileClear" class="button-secondary clear-button">Remove reference file</button>
+                        </div>
+                    </section>
+                    <section class="batch-input-section" aria-labelledby="batchSubmissionsHeading">
+                        <h3 id="batchSubmissionsHeading">Student Submissions</h3>
+                        <p class="batch-section-help">Select up to 20 files, one for each student. Scanned PDFs are not supported.</p>
+                        <div class="field">
+                            <label for="batchFiles">Submission files</label>
+                            <p class="field-help">TXT/PDF only; 10 MiB per file and 50 MiB per batch.</p>
+                            <div id="batchDrop" class="drop-zone batch-drop">
+                                <input type="file" id="batchFiles" accept=".txt,.pdf,text/plain,application/pdf" multiple aria-label="Choose student submission files">
+                                <span class="upload-mark" aria-hidden="true">↑</span>
+                                <strong>Choose or drop student files</strong>
+                                <span id="batchFileName" class="file-list" role="status" aria-live="polite">No files selected</span>
+                            </div>
+                            <button type="button" id="batchFilesClear" class="button-secondary clear-button">Remove all files</button>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="form-actions">
+                    <button id="batchBtn" type="button" class="button-primary">Evaluate Submissions</button>
+                    <span id="batchStatus" class="status" role="status" aria-live="polite"></span>
+                </div>
+                <div id="batchProgress" class="progress hidden" role="status" aria-live="polite">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span id="batchProgressLabel">Evaluating submissions…</span>
+                </div>
+                <div id="batchSummary" class="batch-summary hidden"></div>
+                <div class="result-actions hidden" id="batchDownloads">
+                    <button id="downloadCsv" type="button" class="button-secondary">Download Results CSV</button>
+                </div>
+                <div id="batchModelPreview" class="content-preview hidden"></div>
+                <div id="batchList" class="batch-results"></div>
+            </section>
+
+            <section id="historyPanel" class="workspace-panel hidden" aria-labelledby="historyTitle">
+                <header class="workspace-heading">
+                    <div>
+                        <h2 id="historyTitle">Recent evaluations</h2>
+                    </div>
+                </header>
+                <div id="historyList" class="history-table-wrap" aria-live="polite">
+                    <p class="history-empty">Loading evaluation history…</p>
+                </div>
+            </section>
+
+            <details class="information-panel">
+                <summary>Methodology and illustrative pricing</summary>
+                <div class="information-grid">
+                    <section>
+                        <h2>Evaluation Methodology</h2>
+                        <p>Scorify applies predefined rules using keyword matching, Jaccard similarity, cosine similarity and token-sequence similarity. Feedback describes lexical overlap only; scores are not teacher-verified marks and do not guarantee semantic understanding or factual correctness.</p>
+                    </section>
+                    <section>
+                        <h2>Illustrative Pricing</h2>
+                        <ul>
+                            <li>Text: Rs 5 base + Rs 1 per tokenized word.</li>
+                            <li>Files: Rs 10 base + Rs 5 per started 500-word block.</li>
+                            <li>Files over 1 MiB: additional Rs 15.</li>
+                        </ul>
+                        <p class="pricing-disclaimer">These are illustrative estimates only. No actual payment is processed.</p>
+                    </section>
+                </div>
+            </details>
+
+            <p class="privacy-note">Answer text and uploaded files are processed for evaluation and are not saved to evaluation history.</p>
+        </main>
+
+    </div>
 
     <script src="/frontend/script.js"></script>
 </body>

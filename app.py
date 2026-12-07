@@ -1,59 +1,90 @@
+import math
 import os
+import secrets
+from datetime import datetime, timezone
 
-from datetime import datetime
-
-from flask import Flask, jsonify, request, send_from_directory, Response
+from flask import Flask, jsonify, request, send_from_directory, Response, session
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from evaluate import (
     EvaluationError,
+    compute_fee,
     evaluate_submission,
     read_text_from_upload,
     read_text_input,
 )
-from local_storage import list_objects, load_bytes, load_text
+from history_storage import add_entry, get_history, initialize_history_db
 
 app = Flask(__name__, static_folder="frontend", static_url_path="/frontend")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+)
 
 HISTORY_LIMIT = 25
-evaluation_history = []
+MAX_BATCH_FILES = 20
+initialize_history_db()
 
 
-def _add_history(entry):
-    evaluation_history.insert(0, entry)
-    if len(evaluation_history) > HISTORY_LIMIT:
-        evaluation_history.pop()
-
-
-def _history_summary():
-    total_spend = sum(item.get("cost", 0) for item in evaluation_history)
-    return {
-        "entries": evaluation_history,
-        "total_spend": total_spend,
-    }
-
-
-def _pdf_escape(value):
-    return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+def _history_session_id():
+    if "history_id" not in session:
+        session["history_id"] = secrets.token_urlsafe(32)
+    return session["history_id"]
 
 
 def build_invoice_pdf(data):
-    breakdown = data.get("breakdown", {})
+    if not isinstance(data, dict) or not isinstance(data.get("breakdown"), dict):
+        raise ValueError("Provide valid demonstration invoice data.")
+
+    breakdown = data["breakdown"]
+    mode = data.get("mode")
+    if mode not in {"text", "file"}:
+        raise ValueError("Invoice pricing mode must be text or file.")
+
+    score = data.get("score")
+    if (
+        isinstance(score, bool)
+        or not isinstance(score, (int, float))
+        or (isinstance(score, float) and not math.isfinite(score))
+        or not 0 <= score <= 10
+    ):
+        raise ValueError("Invoice score must be between 0 and 10.")
+
+    word_count = breakdown.get("word_count")
+    file_size_bytes = breakdown.get("file_size_bytes")
+    for label, value, maximum in (
+        ("Word count", word_count, 10_000),
+        ("File size", file_size_bytes, 10 * 1024 * 1024),
+    ):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not 0 <= value <= maximum
+        ):
+            raise ValueError(f"Invoice {label.lower()} is invalid.")
+
+    cost, expected_breakdown = compute_fee(word_count, file_size_bytes, mode)
+    if data.get("cost") != cost:
+        raise ValueError("Invoice total does not match the illustrative pricing calculation.")
+
     lines = [
         "Scorify",
-        "Invoice",
+        "DEMONSTRATION INVOICE",
+        "Illustrative estimate only - no payment processed",
         "",
-        f"Score: {data.get('score', 0)} / 10",
-        f"Base Fee: Rs {breakdown.get('base_fee', 0)}",
-        f"Complexity: Rs {breakdown.get('complexity_surcharge', 0)}",
-        f"Heavy Script: Rs {breakdown.get('heavy_penalty', 0)}",
-        f"Words: {breakdown.get('word_count', 0)}",
-        f"File Size: {breakdown.get('file_size_bytes', 0)} bytes",
-        f"Total: Rs {data.get('cost', 0)}",
+        f"Evaluation score: {score:g} / 10",
+        f"Base fee: Rs {expected_breakdown['base_fee']}",
+        f"Complexity: Rs {expected_breakdown['complexity_surcharge']}",
+        f"Large file surcharge: Rs {expected_breakdown['heavy_penalty']}",
+        f"Words: {word_count}",
+        f"File size: {file_size_bytes} bytes",
+        f"Illustrative total: Rs {cost}",
     ]
 
-    text_lines = " ".join(
-        f"({_pdf_escape(line)}) Tj T*" for line in lines
-    )
+    text_lines = " ".join(f"({line}) Tj T*" for line in lines)
     content = f"BT /F1 12 Tf 72 720 Td 16 TL {text_lines} ET"
     content_bytes = content.encode("latin-1")
 
@@ -79,7 +110,7 @@ def build_invoice_pdf(data):
         body += obj + b"\n"
         offsets.append(len(body))
 
-    xref_offset = len(body)
+    xref_offset = len(body) + 1
     xref = [b"xref", b"0 6", b"0000000000 65535 f "]
     for offset in offsets[:-1]:
         xref.append(f"{offset:010d} 00000 n ".encode("ascii"))
@@ -100,47 +131,39 @@ def index():
 def evaluate():
     try:
         pricing_mode = "file"
-        model_filename = None
-        student_filename = None
-        model_storage_key = None
-        student_storage_key = None
         if request.is_json:
             data = request.get_json(silent=True) or {}
-            correct_text = data.get("correct_answer", "").strip()
-            student_text = data.get("student_answer", "").strip()
+            if not isinstance(data, dict):
+                return jsonify({"error": "Provide answers as a JSON object."}), 400
+            correct_text = data.get("correct_answer", "")
+            student_text = data.get("student_answer", "")
+            if not isinstance(correct_text, str) or not isinstance(student_text, str):
+                return jsonify({"error": "Both answers must be text."}), 400
+            correct_text = correct_text.strip()
+            student_text = student_text.strip()
 
             if not correct_text or not student_text:
                 return jsonify({"error": "Both answers are required."}), 400
 
-            correct_text, _, model_storage_key = read_text_input(correct_text, "model_answer")
-            student_text, size_bytes, student_storage_key = read_text_input(
-                student_text, "student_answer"
-            )
+            correct_text, _ = read_text_input(correct_text)
+            student_text, size_bytes = read_text_input(student_text)
             pricing_mode = "text"
         else:
             model_file = request.files.get("model_file")
             student_file = request.files.get("student_file")
 
             if model_file:
-                model_filename = model_file.filename
-                correct_text, _, model_storage_key = read_text_from_upload(model_file)
+                correct_text, _ = read_text_from_upload(model_file)
             else:
                 correct_text = request.form.get("correct_answer", "").strip()
                 if correct_text:
-                    correct_text, _, model_storage_key = read_text_input(
-                        correct_text, "model_answer"
-                    )
+                    correct_text, _ = read_text_input(correct_text)
 
             if student_file:
-                student_filename = student_file.filename
-                student_text, size_bytes, student_storage_key = read_text_from_upload(
-                    student_file
-                )
+                student_text, size_bytes = read_text_from_upload(student_file)
             else:
                 student_text = request.form.get("student_answer", "").strip()
-                student_text, size_bytes, student_storage_key = read_text_input(
-                    student_text, "student_answer"
-                )
+                student_text, size_bytes = read_text_input(student_text)
                 pricing_mode = "text"
 
             if not correct_text or not student_text:
@@ -151,26 +174,23 @@ def evaluate():
         )
 
         entry = {
-            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "type": "single",
             "mode": pricing_mode,
             "score": score,
             "cost": cost,
             "word_count": breakdown.get("word_count", 0),
-            "filename": student_filename or "text_input",
+            "filename": "Student submission",
         }
-        _add_history(entry)
+        add_entry(_history_session_id(), entry, HISTORY_LIMIT)
 
         return jsonify({
             "score": score,
             "cost": cost,
+            "mode": pricing_mode,
             "breakdown": breakdown,
             "model_text": correct_text,
             "student_text": student_text,
-            "model_filename": model_filename,
-            "student_filename": student_filename,
-            "model_storage_key": model_storage_key,
-            "student_storage_key": student_storage_key,
         })
     except EvaluationError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -181,15 +201,11 @@ def batch():
     try:
         model_file = request.files.get("model_file")
         if model_file:
-            correct_text, _, model_storage_key = read_text_from_upload(model_file)
+            correct_text, _ = read_text_from_upload(model_file)
         else:
             correct_text = request.form.get("correct_answer", "").strip()
             if correct_text:
-                correct_text, _, model_storage_key = read_text_input(
-                    correct_text, "model_answer"
-                )
-            else:
-                model_storage_key = None
+                correct_text, _ = read_text_input(correct_text)
 
         if not correct_text:
             return jsonify({"error": "A model answer is required for batch processing."}), 400
@@ -197,27 +213,35 @@ def batch():
         student_files = request.files.getlist("student_files")
         if not student_files:
             return jsonify({"error": "Upload at least one student file."}), 400
+        if len(student_files) > MAX_BATCH_FILES:
+            return jsonify({
+                "error": f"A batch may contain at most {MAX_BATCH_FILES} student files."
+            }), 400
 
         results = []
         cost_spike = 0
+        prepared_students = []
 
         for upload in student_files:
             student_filename = upload.filename or "student_file"
-            student_text, size_bytes, student_storage_key = read_text_from_upload(upload)
+            student_text, size_bytes = read_text_from_upload(upload)
+            prepared_students.append((student_filename, student_text, size_bytes))
+
+        for student_filename, student_text, size_bytes in prepared_students:
             score, cost, breakdown = evaluate_submission(
                 student_text, correct_text, size_bytes, "file"
             )
             cost_spike += cost
 
-            _add_history({
-                "timestamp": datetime.utcnow().isoformat() + "Z",
+            add_entry(_history_session_id(), {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
                 "type": "batch",
                 "mode": "file",
                 "score": score,
                 "cost": cost,
                 "word_count": breakdown.get("word_count", 0),
-                "filename": student_filename,
-            })
+                "filename": "Student submission",
+            }, HISTORY_LIMIT)
 
             results.append({
                 "filename": student_filename,
@@ -225,7 +249,6 @@ def batch():
                 "cost": cost,
                 "breakdown": breakdown,
                 "student_text": student_text,
-                "student_storage_key": student_storage_key,
             })
 
         return jsonify({
@@ -233,7 +256,6 @@ def batch():
             "cost_spike": cost_spike,
             "count": len(results),
             "model_text": correct_text,
-            "model_storage_key": model_storage_key,
         })
     except EvaluationError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -241,13 +263,16 @@ def batch():
 
 @app.route("/history", methods=["GET"])
 def history():
-    return jsonify(_history_summary())
+    return jsonify(get_history(_history_session_id()))
 
 
 @app.route("/invoice/pdf", methods=["POST"])
 def invoice_pdf():
     data = request.get_json(silent=True) or {}
-    pdf_bytes = build_invoice_pdf(data)
+    try:
+        pdf_bytes = build_invoice_pdf(data)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     return Response(
         pdf_bytes,
         mimetype="application/pdf",
@@ -255,31 +280,11 @@ def invoice_pdf():
     )
 
 
-@app.route("/storage", methods=["GET"])
-def storage_list():
-    return jsonify({"items": list_objects()})
-
-
-@app.route("/storage/download/<key>", methods=["GET"])
-def storage_download(key):
-    data = load_bytes(key)
-    if data is None:
-        return jsonify({"error": "File not found."}), 404
-    return Response(
-        data,
-        mimetype="application/octet-stream",
-        headers={"Content-Disposition": f"attachment; filename={key}"},
-    )
-
-
-@app.route("/storage/text/<key>", methods=["GET"])
-def storage_text(key):
-    text = load_text(key)
-    if text is None:
-        return jsonify({"error": "File not found."}), 404
-    return jsonify({"text": text, "key": key})
+@app.errorhandler(RequestEntityTooLarge)
+def request_too_large(_error):
+    return jsonify({"error": "The request exceeds the maximum allowed size."}), 413
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=port)
